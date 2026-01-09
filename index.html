@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Boutique Suite Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .tab-active { border-bottom: 3px solid #4f46e5; color: #4f46e5; }
+        .card { background: white; border-radius: 1rem; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05); }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .animate-spin-custom { animation: spin 1s linear infinite; }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <nav class="bg-white border-b border-slate-200 sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto px-4">
+            <div class="flex justify-between items-center h-16">
+                <span class="text-xl font-bold text-slate-900">Boutique<span class="text-indigo-600">Suite</span></span>
+                <div class="flex gap-6 h-full">
+                    <button onclick="switchTab('inventory')" id="tab-inventory" class="h-full px-2 font-semibold text-slate-500 hover:text-indigo-600 transition-all tab-active">Inventory</button>
+                    <button onclick="switchTab('orders')" id="tab-orders" class="h-full px-2 font-semibold text-slate-500 hover:text-indigo-600 transition-all">New Order</button>
+                    <button onclick="switchTab('diary')" id="tab-diary" class="h-full px-2 font-semibold text-slate-500 hover:text-indigo-600 transition-all">Sales Diary</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto p-4 md:p-6">
+        
+        <!-- Cloud Sync Bar -->
+        <div class="mb-6 bg-white p-4 rounded-xl border border-slate-200 flex flex-wrap gap-4 items-center justify-between shadow-sm">
+            <div class="flex items-center gap-2">
+                <div class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
+                <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Live System Connected</span>
+            </div>
+            
+            <div class="flex items-center gap-3">
+                <button id="fetch-btn" onclick="fetchFromCloud()" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-5 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 transition-all active:scale-95">
+                    <svg id="fetch-icon" class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span id="fetch-text">Load from Cloud</span>
+                </button>
+
+                <button id="sync-btn" onclick="syncAll()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 transition-all active:scale-95">
+                    <svg id="sync-icon" class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+                    <span id="sync-text">Push to Cloud</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Inventory View -->
+        <section id="view-inventory">
+            <div class="flex justify-between items-end mb-6">
+                <h2 class="text-2xl font-bold text-slate-800">Product Collection</h2>
+                <button onclick="openNewProductModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-bold">Add Design</button>
+            </div>
+            <div id="inventory-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        </section>
+
+        <!-- Orders View -->
+        <section id="view-orders" class="hidden">
+            <div class="card p-6">
+                <h2 class="text-2xl font-bold text-slate-800 mb-6">Create Order</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 uppercase mb-2">Customer Name</label>
+                        <input type="text" id="order-customer" placeholder="Enter name" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 uppercase mb-2">Order Date</label>
+                        <input type="date" id="order-date" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 outline-none">
+                    </div>
+                </div>
+                <div class="bg-slate-50 rounded-2xl p-5 border border-dashed border-slate-300">
+                    <div id="basket-list" class="space-y-3 mb-4"></div>
+                    <button onclick="showAddItemToBasket()" class="w-full py-3 border-2 border-indigo-100 rounded-xl text-indigo-600 font-bold hover:bg-indigo-50">+ Add Item</button>
+                </div>
+                <div class="mt-8 flex justify-end">
+                    <button onclick="submitFinalOrder()" class="bg-slate-900 text-white px-10 py-4 rounded-2xl font-bold shadow-lg hover:bg-indigo-600">Process Order</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Diary View -->
+        <section id="view-diary" class="hidden">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-slate-800">Sales Diary</h2>
+                <button onclick="clearDiary()" class="text-xs text-slate-400 hover:text-red-500">Clear Local</button>
+            </div>
+            <div class="card overflow-hidden">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-slate-50 text-slate-500 font-bold uppercase text-[10px]">
+                        <tr>
+                            <th class="px-6 py-4">Order ID</th>
+                            <th class="px-6 py-4">Date</th>
+                            <th class="px-6 py-4">Client</th>
+                            <th class="px-6 py-4">Items</th>
+                        </tr>
+                    </thead>
+                    <tbody id="diary-rows" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <div id="modalOverlay" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] hidden flex items-center justify-center p-4">
+        <div id="modalContent" class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl"></div>
+    </div>
+
+    <script>
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxVM-jnuxqg1yMNKHnylyKw4Q9zORqVsFwnON1wBPQ0ylepFeKfxyfFKn_dd4j2V-Ozyw/exec";
+
+        let inventory = JSON.parse(localStorage.getItem('btq_inv')) || [];
+        let diary = JSON.parse(localStorage.getItem('btq_diary')) || [];
+        let basket = [];
+
+        // --- CLOUD SYNC ---
+
+        async function fetchFromCloud() {
+            const btn = document.getElementById('fetch-btn');
+            const icon = document.getElementById('fetch-icon');
+            const text = document.getElementById('fetch-text');
+
+            btn.disabled = true;
+            text.innerText = "Fetching...";
+            icon.classList.add('animate-spin-custom');
+            
+            try {
+                const response = await fetch(SCRIPT_URL);
+                const data = await response.json();
+                
+                // Helper to parse JSON strings from Google Sheets columns back to objects
+                const safeParse = (val) => {
+                    if (typeof val === 'string' && (val.startsWith('[') || val.startsWith('{'))) {
+                        try { return JSON.parse(val); } catch(e) { return val; }
+                    }
+                    return val;
+                };
+
+                if (data.inventory && Array.isArray(data.inventory)) {
+                    inventory = data.inventory.map(row => ({
+                        id: row.ID,
+                        name: row.ItemName,
+                        variants: safeParse(row.Variants) || []
+                    }));
+                }
+                
+                if (data.diary && Array.isArray(data.diary)) {
+                    diary = data.diary.map(row => ({
+                        orderId: row.OrderID,
+                        date: row.Date,
+                        client: row.Client,
+                        items: safeParse(row.Items) || []
+                    }));
+                }
+                
+                saveAndRender();
+                text.innerText = "Loaded!";
+                setTimeout(() => { text.innerText = "Load from Cloud"; btn.disabled = false; icon.classList.remove('animate-spin-custom'); }, 2000);
+            } catch (e) {
+                console.error("Fetch Error:", e);
+                text.innerText = "Error";
+                btn.disabled = false;
+                icon.classList.remove('animate-spin-custom');
+            }
+        }
+
+        async function syncAll() {
+            const btn = document.getElementById('sync-btn');
+            const text = document.getElementById('sync-text');
+            const icon = document.getElementById('sync-icon');
+
+            btn.disabled = true;
+            text.innerText = "Syncing...";
+            icon.classList.add('animate-spin-custom');
+
+            try {
+                const inventoryRows = inventory.map(item => ({
+                    ID: item.id,
+                    ItemName: item.name,
+                    Variants: JSON.stringify(item.variants)
+                }));
+
+                const diaryRows = diary.map(order => ({
+                    OrderID: order.orderId,
+                    Date: order.date,
+                    Client: order.client,
+                    Items: JSON.stringify(order.items)
+                }));
+
+                const payload = {
+                    action: "sync_all",
+                    inventory: inventoryRows,
+                    diary: diaryRows 
+                };
+                
+                await fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                text.innerText = "Done!";
+                setTimeout(() => { text.innerText = "Push to Cloud"; btn.disabled = false; icon.classList.remove('animate-spin-custom'); }, 2000);
+
+            } catch (e) {
+                console.error("Sync Error:", e);
+                text.innerText = "Error";
+                btn.disabled = false;
+                icon.classList.remove('animate-spin-custom');
+            }
+        }
+
+        // --- CORE LOGIC ---
+
+        function switchTab(tab) {
+            ['inventory', 'orders', 'diary'].forEach(v => {
+                const el = document.getElementById(`view-${v}`);
+                const tb = document.getElementById(`tab-${v}`);
+                if(el) el.classList.add('hidden');
+                if(tb) tb.classList.remove('tab-active');
+            });
+            const targetView = document.getElementById(`view-${tab}`);
+            const targetTab = document.getElementById(`tab-${tab}`);
+            if(targetView) targetView.classList.remove('hidden');
+            if(targetTab) targetTab.classList.add('tab-active');
+            render();
+        }
+
+        function openNewProductModal() {
+            const modal = document.getElementById('modalContent');
+            modal.innerHTML = `
+                <h3 class="text-xl font-bold mb-4">New Design</h3>
+                <input type="text" id="new-p-name" placeholder="Item Name" class="w-full border p-3 rounded-xl mb-4">
+                <div class="flex gap-2">
+                    <button onclick="closeModal()" class="flex-1 py-3">Cancel</button>
+                    <button onclick="saveProduct()" class="flex-1 py-3 bg-indigo-600 text-white rounded-xl font-bold">Create</button>
+                </div>
+            `;
+            document.getElementById('modalOverlay').classList.remove('hidden');
+        }
+
+        function saveProduct() {
+            const name = document.getElementById('new-p-name').value.trim();
+            if(!name) return;
+            inventory.unshift({ id: Date.now(), name, variants: [] });
+            saveAndRender();
+            closeModal();
+        }
+
+        function addVariant(pId) {
+            const modal = document.getElementById('modalContent');
+            modal.innerHTML = `
+                <h3 class="text-xl font-bold mb-4">Add Variant</h3>
+                <input type="text" id="v-name" placeholder="Color/Fabric" class="w-full border p-3 rounded-xl mb-4">
+                <div id="size-rows" class="space-y-2">
+                    <div class="flex gap-2">
+                        <input type="text" placeholder="Size" class="flex-1 border p-2 rounded-lg size-n">
+                        <input type="number" placeholder="Qty" class="w-20 border p-2 rounded-lg size-q">
+                    </div>
+                </div>
+                <button onclick="addSizeRow()" class="text-indigo-600 text-xs font-bold mt-3">+ Add Size</button>
+                <div class="flex gap-2 mt-8">
+                    <button onclick="closeModal()" class="flex-1 py-3">Cancel</button>
+                    <button onclick="saveVariant(${pId})" class="flex-1 py-3 bg-indigo-600 text-white rounded-xl font-bold">Save</button>
+                </div>
+            `;
+            document.getElementById('modalOverlay').classList.remove('hidden');
+        }
+
+        function addSizeRow() {
+            const div = document.createElement('div');
+            div.className = 'flex gap-2';
+            div.innerHTML = `<input type="text" placeholder="Size" class="flex-1 border p-2 rounded-lg size-n"><input type="number" placeholder="Qty" class="w-20 border p-2 rounded-lg size-q">`;
+            document.getElementById('size-rows').appendChild(div);
+        }
+
+        function saveVariant(pId) {
+            const color = document.getElementById('v-name').value.trim();
+            const sizes = {};
+            document.querySelectorAll('.size-n').forEach((el, idx) => {
+                const sz = el.value.trim();
+                const q = parseInt(document.querySelectorAll('.size-q')[idx].value) || 0;
+                if(sz) sizes[sz] = q;
+            });
+            const p = inventory.find(i => i.id === pId);
+            if(p) { p.variants.push({ color, sizes }); saveAndRender(); closeModal(); }
+        }
+
+        function showAddItemToBasket() {
+            const modal = document.getElementById('modalContent');
+            modal.innerHTML = `
+                <h3 class="text-xl font-bold mb-4">Select Item</h3>
+                <select id="sel-p" class="w-full border p-3 rounded-xl mb-3" onchange="updV()">
+                    <option value="">Choose Design...</option>
+                    ${inventory.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}
+                </select>
+                <select id="sel-v" class="w-full border p-3 rounded-xl mb-3 hidden" onchange="updS()"></select>
+                <select id="sel-s" class="w-full border p-3 rounded-xl mb-3 hidden"></select>
+                <input type="number" id="sel-q" placeholder="Quantity" class="w-full border p-3 rounded-xl hidden" value="1">
+                <div class="flex gap-2 mt-6">
+                    <button onclick="closeModal()" class="flex-1 py-3">Cancel</button>
+                    <button onclick="toBasket()" class="flex-1 py-3 bg-indigo-600 text-white rounded-xl font-bold">Add</button>
+                </div>
+            `;
+            document.getElementById('modalOverlay').classList.remove('hidden');
+        }
+
+        function updV() {
+            const pId = document.getElementById('sel-p').value;
+            const p = inventory.find(i => i.id == pId);
+            const v = document.getElementById('sel-v');
+            if(p && p.variants.length) {
+                v.innerHTML = '<option value="">Variant...</option>' + p.variants.map((varnt, i) => `<option value="${i}">${varnt.color}</option>`).join('');
+                v.classList.remove('hidden');
+            }
+        }
+
+        function updS() {
+            const pId = document.getElementById('sel-p').value;
+            const p = inventory.find(i => i.id == pId);
+            const vIdx = document.getElementById('sel-v').value;
+            const varnt = p.variants[vIdx];
+            const s = document.getElementById('sel-s');
+            if(varnt) {
+                s.innerHTML = '<option value="">Size...</option>' + Object.entries(varnt.sizes).map(([sz, qty]) => `<option value="${sz}">${sz} (${qty})</option>`).join('');
+                s.classList.remove('hidden');
+                document.getElementById('sel-q').classList.remove('hidden');
+            }
+        }
+
+        function toBasket() {
+            const p = inventory.find(i => i.id == document.getElementById('sel-p').value);
+            const vIdx = document.getElementById('sel-v').value;
+            const sz = document.getElementById('sel-s').value;
+            const q = parseInt(document.getElementById('sel-q').value);
+            if(!p || vIdx === "" || !sz || !q) return;
+            basket.push({ pId: p.id, pName: p.name, color: p.variants[vIdx].color, vIdx, sz, q });
+            closeModal();
+            renderBasket();
+        }
+
+        function renderBasket() {
+            const div = document.getElementById('basket-list');
+            if(!div) return;
+            div.innerHTML = basket.map((item, i) => `
+                <div class="bg-white p-3 rounded-xl flex justify-between items-center border border-slate-200">
+                    <div><p class="font-bold text-sm">${item.pName}</p><p class="text-[10px] text-slate-400 uppercase">${item.color} • ${item.sz}</p></div>
+                    <div class="flex items-center gap-4">
+                        <span class="bg-indigo-50 text-indigo-700 px-2 py-1 rounded-md font-bold text-xs">x${item.q}</span>
+                        <button onclick="basket.splice(${i}, 1); renderBasket()" class="text-slate-300 hover:text-red-500">✕</button>
+                    </div>
+                </div>`).join('') || `<p class="text-center text-slate-400 text-sm py-4">Basket is empty</p>`;
+        }
+
+        async function submitFinalOrder() {
+            const client = document.getElementById('order-customer').value.trim();
+            const date = document.getElementById('order-date').value;
+            if(!client || !basket.length) return;
+
+            basket.forEach(item => {
+                const prod = inventory.find(i => i.id == item.pId);
+                if(prod && prod.variants[item.vIdx]) prod.variants[item.vIdx].sizes[item.sz] -= item.q;
+            });
+
+            diary.unshift({ 
+                orderId: "BQT-" + Date.now().toString().slice(-6),
+                date, client, items: basket.map(b => ({ name: b.pName, variant: b.color, size: b.sz, qty: b.q }))
+            });
+            
+            basket = [];
+            document.getElementById('order-customer').value = "";
+            renderBasket();
+            saveAndRender();
+            await syncAll();
+            switchTab('diary');
+        }
+
+        function render() {
+            const inv = document.getElementById('inventory-list');
+            if(inv) {
+                inv.innerHTML = inventory.map(p => `
+                    <div class="card p-5 border border-slate-100 flex flex-col h-full">
+                        <div class="flex justify-between items-start mb-4">
+                            <h3 class="font-bold text-slate-800">${p.name}</h3>
+                            <button onclick="delP(${p.id})" class="text-slate-200 hover:text-red-400">✕</button>
+                        </div>
+                        <div class="flex-1 space-y-3">
+                            ${(p.variants || []).map((v) => `
+                                <div class="bg-slate-50 p-3 rounded-xl border border-slate-100">
+                                    <p class="text-[9px] font-bold text-slate-400 uppercase mb-2">${v.color}</p>
+                                    <div class="flex flex-wrap gap-1">${Object.entries(v.sizes || {}).map(([s, q]) => `
+                                        <div class="bg-white px-2 py-1 rounded-lg border border-slate-200 text-[10px]">
+                                            ${s}: <b class="${q <= 0 ? 'text-red-500' : ''}">${q}</b>
+                                        </div>
+                                    `).join('')}</div>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <button onclick="addVariant(${p.id})" class="mt-4 w-full py-2 border border-dashed border-indigo-200 rounded-xl text-xs font-bold text-indigo-600">+ Variant</button>
+                    </div>
+                `).join('');
+            }
+            const dRows = document.getElementById('diary-rows');
+            if(dRows) {
+                dRows.innerHTML = diary.map(r => `
+                    <tr>
+                        <td class="px-6 py-4 font-mono text-indigo-600 text-xs">${r.orderId}</td>
+                        <td class="px-6 py-4">${r.date}</td>
+                        <td class="px-6 py-4 font-bold">${r.client}</td>
+                        <td class="px-6 py-4 text-[10px]">${(r.items || []).map(i => `${i.name}(${i.qty})`).join(', ')}</td>
+                    </tr>
+                `).join('');
+            }
+        }
+
+        function saveAndRender() {
+            localStorage.setItem('btq_inv', JSON.stringify(inventory));
+            localStorage.setItem('btq_diary', JSON.stringify(diary));
+            render();
+        }
+
+        function closeModal() { document.getElementById('modalOverlay').classList.add('hidden'); }
+        function delP(id) { if(confirm("Delete?")) { inventory = inventory.filter(i => i.id !== id); saveAndRender(); } }
+        function clearDiary() { if(confirm("Clear local history?")) { diary = []; saveAndRender(); } }
+
+        window.onload = () => {
+            const dateInput = document.getElementById('order-date');
+            if(dateInput) dateInput.value = new Date().toISOString().split('T')[0];
+            render();
+            renderBasket();
+        };
+    </script>
+</body>
+</html>
